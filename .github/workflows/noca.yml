@@ -1,0 +1,57 @@
+name: NOCA CLI smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/noca.yml"
+      - "install.sh"
+      - "README.md"
+
+permissions:
+  contents: read
+
+env:
+  NOCA_TAG: v0.0.2
+
+jobs:
+  install-and-check:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install NOCA with the official installer
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://github.com/NVIDIA/NOCA/releases/download/${NOCA_TAG}/install.sh" \
+            | NOCA_INSTALL_VERSION="${NOCA_TAG}" sh
+
+      - name: Add ~/.local/bin to PATH
+        run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Show NOCA version
+        run: noca version
+
+      - name: Show NOCA help
+        run: noca --help
+
+      - name: Try installing the agent skill (non-interactive)
+        continue-on-error: true
+        run: |
+          if noca agent-skill install --help >/dev/null 2>&1; then
+            noca agent-skill install
+          else
+            echo "noca agent-skill install is not available non-interactively."
+            echo "Fallback: download install-agent-skill.sh from the ${NOCA_TAG} release:"
+            echo "https://github.com/NVIDIA/NOCA/releases/download/${NOCA_TAG}/install-agent-skill.sh"
+          fi
+
+      - name: Try starting the local gateway (optional)
+        continue-on-error: true
+        env:
+          DOCKER_HOST: unix:///var/run/docker.sock
+        run: |
+          noca gateway start || true
+          noca gateway status || true
