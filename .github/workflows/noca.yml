@@ -53,5 +53,5 @@ jobs:
         env:
           DOCKER_HOST: unix:///var/run/docker.sock
         run: |
-          noca gateway start || true
-          noca gateway status || true
+          timeout 45s noca gateway start || echo "gateway start did not complete (optional)"
+          timeout 15s noca gateway status || echo "gateway status unavailable (optional)"
